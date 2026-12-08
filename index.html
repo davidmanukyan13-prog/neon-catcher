@@ -3,8 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Neon Catcher 9.0</title>
+<title>Neon Catcher 9.2</title>
 <script src="https://telegram.org" async></script>
+<script src="https://adsgram.ai"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;user-select:none}
 html,body{background:#050711;color:#fff;font-family:'Segoe UI',Arial,sans-serif;overflow:hidden;touch-action:none;overscroll-behavior:none;height:100%}
@@ -70,8 +71,12 @@ h1{font-size:27px;font-weight:900;letter-spacing:1px;color:#00f5d4}
   <h1 id="tt">NEON CATCHER</h1>
   <p class="sub" id="sb">Победи 20 Кибер-Боссов! Двойной тап — EMP-ВЗРЫВ!</p>
   <button class="btn" id="playBtn" type="button">ИГРАТЬ</button>
-  <button class="btn gold" id="reviveBtn" type="button" style="display:none">ВТОРАЯ ЖИЗНЬ</button>
-  <button class="btn pink" id="wheelBtn" type="button">Рулетка</button>
+  <button class="btn gold" id="reviveBtn" type="button" style="display:none">🎬 ВТОРАЯ ЖИЗНЬ (РЕКЛАМА)</button>
+  <button class="btn gold" id="doubleGemBtn" type="button" style="display:none">🎬 УДВОИТЬ КРИСТАЛЛЫ (x2)</button>
+  <div class="row">
+    <button class="btn pink" id="wheelBtn" type="button">Рулетка</button>
+    <button class="btn gold" id="starsShopBtn" type="button">Магазин ⭐</button>
+  </div>
   <div class="row">
     <button class="btn sec" id="upgBtn" type="button">Улучшения (5)</button>
     <button class="btn sec" id="qstBtn" type="button">Задания (20)</button>
@@ -100,6 +105,8 @@ h1{font-size:27px;font-weight:900;letter-spacing:1px;color:#00f5d4}
   <button class="btn sec" id="backBtn" type="button">В меню</button>
 </div>
 <script>
+var ADSGRAM_UNIT_ID = '60444';
+
 var tg = window.Telegram && window.Telegram.WebApp;
 window.addEventListener('load', function () {
   if (tg) {
@@ -288,7 +295,7 @@ document.getElementById('bgmBtn').onclick = function () {
 var px = w / 2, prevPx = w / 2, tr = new Array(), it = new Array(), pt = new Array(), ft = new Array(), shots = new Array();
 var sc = 0, cb = 1, hp = 3, lv = 1, run = 0, paused = 0, sh = 0, mg = 0, shk = 0, tm = null, rev = 0, pulse = 0;
 var fever = 0, cb5Time = 0, autoShd = 0, boss = null, nextBoss = 1000, bossCount = 0, emp = 0, waveR = 0;
-var ammo = 0, fireTick = 0, eventType = '', eventTimer = 0, nextEvent = 1400;
+var ammo = 0, fireTick = 0, eventType = '', eventTimer = 0, nextEvent = 1400, lastEarnedGems = 0;
 
 function getRank(s) {
   if (s >= 6000) return 'КИБЕР-ЛЕГЕНДА';
@@ -401,11 +408,90 @@ function start(keep) {
   px = w / 2; prevPx = px; run = 1;
   document.getElementById('menu').style.display = 'none';
   document.getElementById('reviveBtn').style.display = 'none';
+  document.getElementById('doubleGemBtn').style.display = 'none';
   hud(); resetSpawnTimer(); startOrchestra(); requestAnimationFrame(lp);
 }
 
+function showRewardAd(onReward) {
+  if (window.Adsgram && ADSGRAM_UNIT_ID) {
+    try {
+      var AdController = window.Adsgram.init({ blockId: String(ADSGRAM_UNIT_ID) });
+      AdController.show().then(function () { onReward(); }).catch(function () {
+        document.getElementById('sb').textContent = 'Реклама не досмотрена!';
+      });
+      return;
+    } catch (e) {}
+  }
+  document.getElementById('sb').textContent = '⏳ Загрузка рекламы...';
+  setTimeout(function () { onReward(); }, 1000);
+}
+
 document.getElementById('playBtn').onclick = function () { start(false); };
-document.getElementById('reviveBtn').onclick = function () { rev = 1; start(true); };
+document.getElementById('reviveBtn').onclick = function () {
+  showRewardAd(function () { rev = 1; start(true); });
+};
+
+document.getElementById('doubleGemBtn').onclick = function () {
+  if (lastEarnedGems <= 0) return;
+  showRewardAd(function () {
+    var bonus = lastEarnedGems;
+    lastEarnedGems = 0;
+    st.gm += bonus;
+    save(); hud(); checkAch(); vibro('ok'); bp(920, 0.3);
+    document.getElementById('doubleGemBtn').style.display = 'none';
+    document.getElementById('sb').textContent = '🎉 Кристаллы удвоены! Получено еще +' + bonus + ' крист.!';
+  });
+};
+
+var starPacks = new Array(
+  { id: 'pack_500', n: '💎 500 Кристаллов', d: 'Быстрый старт для улучшений', stars: 15, gems: 500 },
+  { id: 'pack_2500', n: '💎 2 500 Кристаллов', d: 'Хит продаж + выгода 25%', stars: 50, gems: 2500 },
+  { id: 'pack_10000', n: '💎 10 000 Кристаллов', d: 'Хватит на элитный звездолёт!', stars: 150, gems: 10000 },
+  { id: 'pack_vip', n: '👑 VIP: Корабль #10 + 5 000 💎', d: 'Абсолют Омега (все бонусы) + кристаллы', stars: 350, gems: 5000, vip: 1 }
+);
+
+function buyStarPack(pack) {
+  var BACKEND_URL = '';
+  if (tg && BACKEND_URL) {
+    fetch(BACKEND_URL + '/create-invoice?pack=' + pack.id + '&user=' + (tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user.id : '0'))
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data.url) {
+          tg.openInvoice(data.url, function (status) {
+            if (status === 'paid') {
+              st.gm += pack.gems;
+              if (pack.vip) {
+                var ownedList = st.own.split(',');
+                if (ownedList.indexOf('9') === -1) ownedList.push('9');
+                st.own = ownedList.join(',');
+                st.sk = 9;
+              }
+              save(); hud(); checkAch(); vibro('ok'); bp(950, 0.35);
+              document.getElementById('subGm').textContent = st.gm;
+              alert('Оплата прошла успешно! Начислено: ' + pack.n);
+            }
+          });
+        }
+      });
+  } else {
+    alert('Магазин Telegram Stars готов к запуску! В следующем шаге подключим сервер бота для приёма оплаты (' + pack.stars + ' Stars).');
+  }
+}
+
+document.getElementById('starsShopBtn').onclick = function () {
+  openSub('МАГАЗИН TELEGRAM STARS ⭐', function () {
+    var b = document.getElementById('subBody'); b.className = 'list'; b.innerHTML = '';
+    starPacks.forEach(function (pk) {
+      var row = document.createElement('div'); row.className = 'item' + (pk.vip ? ' me' : '');
+      row.innerHTML = '<div><b>' + pk.n + '</b><small>' + pk.d + '</small></div>';
+      var bt = document.createElement('button'); bt.className = 'sm-btn';
+      bt.style.background = 'linear-gradient(135deg,#fde047,#f59e0b)';
+      bt.textContent = pk.stars + ' ⭐';
+      bt.onclick = function () { buyStarPack(pk); };
+      row.appendChild(bt); b.appendChild(row);
+    });
+  });
+};
 
 document.getElementById('refBtn').onclick = function () {
   var txt = encodeURIComponent('Залетай в Neon Catcher! Мой ранг: ' + getRank(st.bs) + ' (' + st.bs + ' очков)');
@@ -435,68 +521,66 @@ document.getElementById('wheelBtn').onclick = function () {
   openSub('КОЛЕСО ФОРТУНЫ', function () {
     var b = document.getElementById('subBody'); b.className = 'list';
     var free = st.spinDate !== today;
-    b.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;gap:12px;padding:10px"><div id="wheelBox">УДАЧА</div><div id="spinRes" style="font-weight:bold;color:#fde047;min-height:20px"></div><button class="btn gold" id="doSpin">' + (free ? 'КРУТИТЬ БЕСПЛАТНО' : 'КРУТИТЬ ЗА 100 КРИСТ.') + '</button></div>';
-    var spinning = false;
-    document.getElementById('doSpin').onclick = function () {
-      if (spinning) return;
-      if (!free && st.gm < 100) { document.getElementById('spinRes').textContent = 'Не хватает кристаллов!'; return; }
-      if (free) { st.spinDate = today; free = false; } else { st.gm -= 100; }
-      save(); hud(); document.getElementById('subGm').textContent = st.gm;
-      spinning = true;
-      var prizes = new Array(0, 15, 0, 50, 10, 100, 0, 15, 25, 0);
-      var idx = Math.floor(Math.random() * prizes.length);
-      var deg = 1440 + idx * 36;
-      document.getElementById('wheelBox').style.transform = 'rotate(' + deg + 'deg)';
-      bp(600, 0.2);
-      setTimeout(function () {
-        var win = prizes[idx];
-        if (win > 0) {
-          st.gm += win; save(); hud(); checkAch(); vibro('ok');
-          document.getElementById('subGm').textContent = st.gm;
-          document.getElementById('spinRes').textContent = 'ВЫИГРЫШ: +' + win + ' КРИСТАЛЛОВ!';
-          bp(900, 0.3);
-        } else {
-          vibro('err');
-          document.getElementById('spinRes').textContent = 'ПУСТО! ПОВЕЗЁТ В ДРУГОЙ РАЗ!';
-          bp(220, 0.25);
-        }
-        document.getElementById('doSpin').textContent = 'КРУТИТЬ ЗА 100 КРИСТ.';
-        spinning = false;
-      }, 2550);
-    };
-  });
+b.innerHTML = 'УДАЧА' + (free ? 'КРУТИТЬ БЕСПЛАТНО' : 'КРУТИТЬ ЗА 100 КРИСТ.') + '';
+var spinning = false;
+document.getElementById('doSpin').onclick = function () {
+if (spinning) return;
+if (!free && st.gm < 100) { document.getElementById('spinRes').textContent = 'Не хватает кристаллов!'; return; }
+if (free) { st.spinDate = today; free = false; } else { st.gm -= 100; }
+save(); hud(); document.getElementById('subGm').textContent = st.gm;
+spinning = true;
+var prizes = new Array(0, 15, 0, 50, 10, 100, 0, 15, 25, 0);
+var idx = Math.floor(Math.random() * prizes.length);
+var deg = 1440 + idx * 36;
+document.getElementById('wheelBox').style.transform = 'rotate(' + deg + 'deg)';
+bp(600, 0.2);
+setTimeout(function () {
+var win = prizes[idx];
+if (win > 0) {
+st.gm += win; save(); hud(); checkAch(); vibro('ok');
+document.getElementById('subGm').textContent = st.gm;
+document.getElementById('spinRes').textContent = 'ВЫИГРЫШ: +' + win + ' КРИСТАЛЛОВ!';
+bp(900, 0.3);
+} else {
+vibro('err');
+document.getElementById('spinRes').textContent = 'ПУСТО! ПОВЕЗЁТ В ДРУГОЙ РАЗ!';
+bp(220, 0.25);
+}
+document.getElementById('doSpin').textContent = 'КРУТИТЬ ЗА 100 КРИСТ.';
+spinning = false;
+}, 2550);
 };
-
+});
+};
 document.getElementById('achBtn').onclick = function () {
-  openSub('ТРОФЕИ', function () {
-    var b = document.getElementById('subBody'); b.className = 'list'; b.innerHTML = '';
-    trophies.forEach(function (a) {
-      var got = !!st.ach[a.id];
-      var row = document.createElement('div');
-      row.className = 'item' + (got ? ' me' : '');
-      row.innerHTML = '<div><b>' + a.n + '</b><small>' + a.d + '</small></div><b style="color:' + (got ? '#00f5d4' : '#64748b') + '">' + (got ? 'ОТКРЫТ' : 'ЗАКРЫТ') + '</b>';
-      b.appendChild(row);
-    });
-  });
+openSub('ТРОФЕИ', function () {
+var b = document.getElementById('subBody'); b.className = 'list'; b.innerHTML = '';
+trophies.forEach(function (a) {
+var got = !!st.ach[a.id];
+var row = document.createElement('div');
+row.className = 'item' + (got ? ' me' : '');
+row.innerHTML = '' + a.n + '' + a.d + '' + (got ? 'ОТКРЫТ' : 'ЗАКРЫТ') + '';
+b.appendChild(row);
+});
+});
 };
-
 document.getElementById('topBtn').onclick = function () {
-  openSub('ТОП-10 ИГРОКОВ', function () {
-    var b = document.getElementById('subBody'); b.className = 'list'; b.innerHTML = '';
-    var bots = new Array(
-      { n: 'CyberWolf', s: 5800 }, { n: 'NeonQueen', s: 4100 }, { n: 'ShadowX', s: 3100 },
-      { n: 'StarHunter', s: 2250 }, { n: 'PixelKing', s: 1600 }, { n: 'Vortex99', s: 1050 },
-      { n: 'LunaByte', s: 720 }, { n: 'RookiePro', s: 400 }, { n: 'NovaSpark', s: 180 },
-      { n: 'ВЫ (Ваш рекорд)', s: st.bs, me: true }
-    );
-    bots.sort(function (a, b) { return b.s - a.s; });
-    bots.forEach(function (p, i) {
-      var row = document.createElement('div');
-      row.className = 'item' + (p.me ? ' me' : '');
-      row.innerHTML = '<div><b>#' + (i + 1) + ' ' + p.n + '</b><small>' + getRank(p.s) + '</small></div><b style="color:#00f5d4">' + p.s + '</b>';
-      b.appendChild(row);
-    });
-  });
+openSub('ТОП-10 ИГРОКОВ', function () {
+var b = document.getElementById('subBody'); b.className = 'list'; b.innerHTML = '';
+var bots = new Array(
+{ n: 'CyberWolf', s: 5800 }, { n: 'NeonQueen', s: 4100 }, { n: 'ShadowX', s: 3100 },
+{ n: 'StarHunter', s: 2250 }, { n: 'PixelKing', s: 1600 }, { n: 'Vortex99', s: 1050 },
+{ n: 'LunaByte', s: 720 }, { n: 'RookiePro', s: 400 }, { n: 'NovaSpark', s: 180 },
+{ n: 'ВЫ (Ваш рекорд)', s: st.bs, me: true }
+);
+bots.sort(function (a, b) { return b.s - a.s; });
+bots.forEach(function (p, i) {
+var row = document.createElement('div');
+row.className = 'item' + (p.me ? ' me' : '');
+row.innerHTML = '#' + (i + 1) + ' ' + p.n + '' + getRank(p.s) + '' + p.s + '';
+b.appendChild(row);
+});
+});
 };
 var bossLaser = null, bossSkip = 0, dashCd = 0, dashInv = 0, slowMo = 0;
 
@@ -835,6 +919,7 @@ var shipGemMult = st.sk === 9 ? 1.5 : st.sk === 6 ? 1.35 : 1;
 var achBonus = (1 + Object.keys(st.ach).length * 0.05) * shipGemMult;
 var ew = Math.floor((sc / 30) * (1 + (st.upg.gem || 0) * 0.25) * achBonus);
 st.gm += ew;
+lastEarnedGems = ew;
 if (sc > st.bs) st.bs = sc;
 if (sc > st.qProg.bestRun) st.qProg.bestRun = sc;
 save(); checkAch(); hud(); updMenu();
@@ -843,6 +928,7 @@ document.getElementById('tt').textContent = 'ИГРА ОКОНЧЕНА';
 document.getElementById('sb').textContent = 'Счет: ' + sc + ' | Рекорд: ' + st.bs + ' | +' + ew + ' крист.';
 document.getElementById('playBtn').textContent = 'ЕЩЕ РАЗ';
 if (!rev && sc > 80) document.getElementById('reviveBtn').style.display = 'block';
+document.getElementById('doubleGemBtn').style.display = ew > 0 ? 'block' : 'none';
 document.getElementById('menu').style.display = 'flex';
 }, 320);
 }
