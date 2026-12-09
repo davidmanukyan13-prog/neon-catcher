@@ -451,7 +451,7 @@ var starPacks = new Array(
 );
 
 function buyStarPack(pack) {
-  var BACKEND_URL = '';
+  var BACKEND_URL = 'https://silent-pine-b02eneon-catcher-api.davidmanukyan13.workers.dev/';
   if (tg && BACKEND_URL) {
     fetch(BACKEND_URL + '/create-invoice?pack=' + pack.id + '&user=' + (tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user.id : '0'))
       .then(function (r) { return r.json(); })
