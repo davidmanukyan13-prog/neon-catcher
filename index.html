@@ -58,7 +58,8 @@ h1{font-size:27px;font-weight:900;letter-spacing:1px;color:#00f5d4}
 </div>
 <div id="subHud">
   <div id="fx"></div>
-  <button id="bgmBtn" type="button">Оркестр: ВКЛ</button>
+<button id="langBtn" type="button" style="pointer-events:auto;background:rgba(15,23,42,.85);border:1px solid rgba(56,189,248,.4);color:#38bdf8;border-radius:8px;padding:4px 8px;font-size:11px;font-weight:800;cursor:pointer">EN / RU</button>
+<button id="bgmBtn" type="button">Оркестр: ВКЛ</button>
   <button id="pauseBtn" type="button">⏸ ПАУЗА</button>
 </div>
 <div id="bossBar"><span id="bossName">КИБЕР-БОСС</span><div class="bar-bg"><div id="bossFill"></div></div></div>
@@ -111,7 +112,14 @@ var BACKEND_URL = 'https://' + 'silent-pine-b02eneon-catcher-api.davidmanukyan13
 var tg = window.Telegram && window.Telegram.WebApp;
 var userLang = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code) || navigator.language || 'en';
 var isRu = String(userLang).toLowerCase().indexOf('ru') === 0;
+var savedLang = localStorage.getItem('nc_lang');
+var isRu = savedLang ? (savedLang === 'ru') : (String(userLang).toLowerCase().indexOf('ru') === 0);
 function trTxt(ru, en) { return isRu ? ru : en; }
+document.getElementById('langBtn').textContent = isRu ? 'RU' : 'EN';
+document.getElementById('langBtn').onclick = function () {
+  localStorage.setItem('nc_lang', isRu ? 'en' : 'ru');
+  location.reload();
+};
 
 window.addEventListener('load', function () {
   if (tg) {
